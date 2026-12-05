@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() > 0 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'zubairshafiqueskp686@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidEventRegistration(data) {
+      return data.keys().hasAll([
+          'eventId',
+          'eventTitle',
+          'fullName',
+          'email',
+          'phone',
+          'university',
+          'semester',
+          'ethicalConductAgreed',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId',
+          'eventTitle',
+          'fullName',
+          'email',
+          'phone',
+          'university',
+          'semester',
+          'ethicalConductAgreed',
+          'createdAt'
+        ]) &&
+        data.eventId is string &&
+        data.eventId.size() >= 2 &&
+        data.eventId.size() <= 64 &&
+        data.eventId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.eventTitle is string &&
+        data.eventTitle.size() >= 2 &&
+        data.eventTitle.size() <= 140 &&
+        data.fullName is string &&
+        data.fullName.size() >= 2 &&
+        data.fullName.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 150 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.phone is string &&
+        data.phone.size() >= 7 &&
+        data.phone.size() <= 25 &&
+        data.phone.matches('^[0-9+()\\s\\-]{7,25}$') &&
+        data.university is string &&
+        data.university.size() >= 2 &&
+        data.university.size() <= 120 &&
+        data.semester is string &&
+        data.semester.size() >= 1 &&
+        data.semester.size() <= 40 &&
+        data.ethicalConductAgreed is bool &&
+        data.ethicalConductAgreed == true &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRegistrationLock(data) {
+      return data.keys().hasAll(['eventId', 'createdAt']) &&
+        data.keys().hasOnly(['eventId', 'createdAt']) &&
+        data.eventId is string &&
+        data.eventId.size() >= 2 &&
+        data.eventId.size() <= 64 &&
+        data.eventId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCollaborationInquiry(data) {
+      return data.keys().hasAll([
+          'organizationName',
+          'contactPerson',
+          'email',
+          'collaborationType',
+          'message',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'organizationName',
+          'contactPerson',
+          'email',
+          'collaborationType',
+          'message',
+          'createdAt'
+        ]) &&
+        data.organizationName is string &&
+        data.organizationName.size() >= 2 &&
+        data.organizationName.size() <= 120 &&
+        data.contactPerson is string &&
+        data.contactPerson.size() >= 2 &&
+        data.contactPerson.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 150 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.collaborationType in [
+          'Joint Webinar',
+          'Workshop',
+          'Event Partnership',
+          'Speaker Session'
+        ] &&
+        data.message is string &&
+        data.message.size() >= 10 &&
+        data.message.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
+        data.name is string &&
+        data.name.size() >= 2 &&
+        data.name.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 150 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.subject is string &&
+        data.subject.size() >= 3 &&
+        data.subject.size() <= 140 &&
+        data.message is string &&
+        data.message.size() >= 10 &&
+        data.message.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    // Event registrations containing PII (admin-only read/list, atomic public create)
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(registrationId) &&
+        isValidEventRegistration(incoming()) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/registrationLocks/$(registrationId));
+      allow update: if false;
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    // PII-free deduplication lock per (eventId, hashedEmail)
+    match /registrationLocks/{lockId} {
+      allow get: if isValidId(lockId);
+      allow list: if false;
+      allow create: if isValidId(lockId) &&
+        isValidRegistrationLock(incoming()) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/registrations/$(lockId));
+      allow update: if false;
+      allow delete: if isValidId(lockId) && isAdmin();
+    }
+
+    // Collaboration inquiries containing contact PII (admin-only read/list, validated public create)
+    match /collaborationInquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(inquiryId) &&
+        isValidCollaborationInquiry(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // General Contact Us inquiries (admin-only read/list, validated public create)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Admin directory documents
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "A student registration record for a ShieldSpark community event.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "description": "Identifier of the event from the shared events catalog.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "eventTitle": {
+          "type": "string",
+          "description": "Human-readable title of the event.",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the registering participant.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Normalized lowercase email address of the participant.",
+          "minLength": 5,
+          "maxLength": 150,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone or WhatsApp number of the participant.",
+          "minLength": 7,
+          "maxLength": 25,
+          "pattern": "^[0-9+()\\s-]{7,25}$"
+        },
+        "university": {
+          "type": "string",
+          "description": "University or academic institution name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "semester": {
+          "type": "string",
+          "description": "Current academic semester or level.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ethicalConductAgreed": {
+          "type": "boolean",
+          "description": "Whether the participant agreed to ShieldSpark's ethical conduct policy."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when registration was created."
+        }
+      },
+      "required": [
+        "eventId",
+        "eventTitle",
+        "fullName",
+        "email",
+        "phone",
+        "university",
+        "semester",
+        "ethicalConductAgreed",
+        "createdAt"
+      ]
+    },
+    "RegistrationLock": {
+      "title": "RegistrationLock",
+      "description": "PII-free deduplication lock keyed by eventId and hashed email to enforce unique registration per event.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "description": "Identifier of the event.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when lock was created."
+        }
+      },
+      "required": ["eventId", "createdAt"]
+    },
+    "CollaborationInquiry": {
+      "title": "CollaborationInquiry",
+      "description": "A partnership or collaboration inquiry submitted by an external organization or campus society.",
+      "type": "object",
+      "properties": {
+        "organizationName": {
+          "type": "string",
+          "description": "Name of the university society, company, or community organization.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactPerson": {
+          "type": "string",
+          "description": "Name of the primary point of contact.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Contact email address.",
+          "minLength": 5,
+          "maxLength": 150,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "collaborationType": {
+          "type": "string",
+          "description": "Requested format of collaboration.",
+          "enum": ["Joint Webinar", "Workshop", "Event Partnership", "Speaker Session"]
+        },
+        "message": {
+          "type": "string",
+          "description": "Details about the proposed collaboration.",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when inquiry was submitted."
+        }
+      },
+      "required": [
+        "organizationName",
+        "contactPerson",
+        "email",
+        "collaborationType",
+        "message",
+        "createdAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "A general inquiry submitted via the ShieldSpark Contact Us form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender email address.",
+          "minLength": 5,
+          "maxLength": 150,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject of the inquiry.",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "description": "Message body.",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact message was submitted."
+        }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized ShieldSpark admin account metadata.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Stores event registration PII records; readable only by verified admins."
+    },
+    "/registrationLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/RegistrationLock" },
+      "description": "Stores PII-free deduplication markers to prevent duplicate email registrations per event."
+    },
+    "/collaborationInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/CollaborationInquiry" },
+      "description": "Stores organization collaboration inquiries; readable only by verified admins."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Stores Contact Us inquiries; readable only by verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Optional admin directory documents."
+    }
+  }
+}

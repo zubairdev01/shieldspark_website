@@ -1,0 +1,6 @@
+{
+  "name": "ShieldSpark",
+  "description": "ShieldSpark — Cybersecurity student community in Pakistan. Learn | Build | Secure | Innovate.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
